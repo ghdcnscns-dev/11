@@ -1,0 +1,1358 @@
+<!DOCTYPE html>
+<html lang="ko" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>사기 경마 · 챕터별 진행 & 자동 정산기</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans KR"', 'Inter', 'sans-serif'],
+          },
+          colors: {
+            board: {
+              950: '#080c14',
+              900: '#0e1523',
+              850: '#141d2f',
+              800: '#1b263b',
+              700: '#273652',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* 다크 테마 기본 배경 및 터치 하이라이트 제거 */
+    body {
+      background-color: #080c14;
+      color: #f1f5f9;
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* 숫자 입력 스피너 숨김 */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+    /* 카드 표면 스타일 */
+    .glass-card {
+      background: linear-gradient(145deg, rgba(20, 29, 47, 0.94), rgba(14, 21, 35, 0.98));
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.7);
+    }
+    /* 버튼 눌림 피드백 */
+    .btn-press {
+      transition: transform 0.08s ease, background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .btn-press:active {
+      transform: scale(0.95);
+    }
+    /* 테이블 가로 스크롤바 스타일 */
+    .thin-scroll::-webkit-scrollbar {
+      height: 6px;
+    }
+    .thin-scroll::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.6);
+      border-radius: 9999px;
+    }
+    .thin-scroll::-webkit-scrollbar-thumb {
+      background: rgba(71, 85, 105, 0.7);
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-amber-400/30 selection:text-amber-200 pb-14">
+
+  <!-- 상단 고정 헤더 -->
+  <header class="sticky top-0 z-30 backdrop-blur-md bg-board-950/90 border-b border-slate-800/80">
+    <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center text-slate-950 font-extrabold text-lg shadow-lg shadow-amber-500/20">
+          🏇
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white flex items-center gap-1.5">
+            사기 경마
+            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">7마리 · 36트랙</span>
+          </h1>
+          <p id="headerSubtitle" class="text-[11px] text-slate-400">게임 인원 및 챕터 설정</p>
+        </div>
+      </div>
+
+      <!-- 단계 인디케이터 및 초기화 버튼 -->
+      <div class="flex items-center gap-2">
+        <div id="stepBadge" class="px-2.5 py-1 rounded-xl bg-slate-800/90 border border-slate-700 text-xs font-bold text-amber-300">
+          STEP 1 · 설정
+        </div>
+        <button id="topResetBtn" onclick="confirmResetToSetup()" class="hidden btn-press px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800/80 hover:bg-rose-950/70 text-slate-300 hover:text-rose-300 border border-slate-700">
+          처음으로
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 토스트 알림 배너 -->
+  <div id="toastBanner" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-slate-900 border border-amber-400/50 text-amber-200 text-xs sm:text-sm font-semibold shadow-2xl">
+  </div>
+
+  <!-- 카운트다운 종료 강조 모달/배너 -->
+  <div id="countdownAlertBanner" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-40 w-[92%] max-w-2xl rounded-2xl bg-gradient-to-r from-amber-500 via-amber-400 to-orange-400 p-[2px] shadow-2xl shadow-amber-500/30">
+    <div class="bg-board-950/95 rounded-2xl px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex items-start sm:items-center gap-3">
+        <span class="text-2xl shrink-0">📣</span>
+        <div>
+          <div class="text-[11px] font-extrabold uppercase tracking-wider text-amber-300">카운트다운 종료 나레이션</div>
+          <p class="text-sm sm:text-base font-extrabold text-white leading-snug">
+            경마가 곧 시작합니다 굴려굴려 여러분 모두 모여주세요
+          </p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 self-end sm:self-center shrink-0">
+        <button onclick="replayFinishNarration()" class="btn-press px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-400/30 font-extrabold text-xs">
+          🎙️ 다시 듣기
+        </button>
+        <button onclick="dismissCountdownBanner()" class="btn-press px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs">
+          확인
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 메인 콘텐츠 컨테이너 -->
+  <main id="appContainer" class="max-w-4xl mx-auto px-4 pt-5 space-y-5">
+    <!-- 현재 화면 렌더링 영역 -->
+  </main>
+
+  <!-- 하단 크레딧 -->
+  <footer class="max-w-4xl mx-auto px-4 pt-10 pb-4 text-center">
+    <p class="text-xs text-slate-500 font-medium tracking-wide">
+      사기 경마 · 챕터별 진행 & 자동 정산기 · <span class="text-slate-400 font-semibold">제작자 천상민</span>
+    </p>
+  </footer>
+
+  <script>
+    const COUNTDOWN_FINISH_MENT = '경마가 곧 시작합니다 굴려굴려 여러분 모두 모여주세요';
+
+    // 1~7번 말 메타 데이터 정의
+    const HORSES = [
+      { id: 1, name: '1번 말', color: 'bg-rose-500', text: 'text-rose-300', border: 'border-rose-500/40', bar: 'from-rose-500 to-rose-400' },
+      { id: 2, name: '2번 말', color: 'bg-sky-400', text: 'text-sky-300', border: 'border-sky-400/40', bar: 'from-sky-500 to-sky-300' },
+      { id: 3, name: '3번 말', color: 'bg-emerald-400', text: 'text-emerald-300', border: 'border-emerald-400/40', bar: 'from-emerald-500 to-emerald-300' },
+      { id: 4, name: '4번 말', color: 'bg-amber-400', text: 'text-amber-300', border: 'border-amber-400/40', bar: 'from-amber-500 to-amber-300' },
+      { id: 5, name: '5번 말', color: 'bg-purple-400', text: 'text-purple-300', border: 'border-purple-400/40', bar: 'from-purple-500 to-purple-300' },
+      { id: 6, name: '6번 말', color: 'bg-orange-400', text: 'text-orange-300', border: 'border-orange-400/40', bar: 'from-orange-500 to-orange-300' },
+      { id: 7, name: '7번 말', color: 'bg-pink-400', text: 'text-pink-300', border: 'border-pink-400/40', bar: 'from-pink-500 to-pink-300' },
+    ];
+
+    // 전역 게임 상태
+    let gameState = {
+      screen: 'setup', // 'setup' | 'betting' | 'summary' | 'result'
+      playerCount: 4,
+      playerNames: ['플레이어 1', '플레이어 2', '플레이어 3', '플레이어 4'],
+      totalChapters: 6,
+      startingChips: 20,
+      maxBetPerChapter: 3,
+      currentChapter: 1,
+      chapterBets: [], // [chapterIndex][playerIndex][horseIndex]
+      rank1: null,
+      rank2: null,
+      rank3: null,
+      payoutMode: 'top2', // 'top2' | 'top3'
+      roundingMode: 'round', // 'round' | 'floor' | 'ceil'
+      confirmReset: false,
+      // 3·6·9 챕터 카운트다운 설정 및 타이머 상태
+      countdownMinutes: 5,
+      countdownRemainingSec: 0,
+      countdownRunning: false,
+      countdownFinished: false,
+      countdownSoundEnabled: true,
+      countdownBannerVisible: false,
+    };
+
+    let toastTimer = null;
+    let countdownInterval = null;
+    let narrationTimeout = null;
+    let audioCtx = null;
+
+    // 진행 중인 음성 나레이션 취소
+    function stopNarration() {
+      if (narrationTimeout !== null) {
+        clearTimeout(narrationTimeout);
+        narrationTimeout = null;
+      }
+      if ('speechSynthesis' in window) {
+        try {
+          window.speechSynthesis.cancel();
+        } catch (e) {
+          // 음성 합성 취소 예외 무시
+        }
+      }
+    }
+
+    // Web Audio API를 이용한 알림 팡파레 효과음 재생
+    function playCountdownFinishSound(force = false) {
+      if (!force && !gameState.countdownSoundEnabled) return;
+      try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return;
+        if (!audioCtx) {
+          audioCtx = new AudioContextClass();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+
+        const now = audioCtx.currentTime;
+        const notes = [523.25, 659.25, 783.99, 1046.5]; // C5 - E5 - G5 - C6 팡파레 톤
+        notes.forEach((freq, idx) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.13);
+
+          gain.gain.setValueAtTime(0.001, now + idx * 0.13);
+          gain.gain.exponentialRampToValueAtTime(0.18, now + idx * 0.13 + 0.025);
+          gain.gain.exponentialRampToValueAtTime(0.0008, now + idx * 0.13 + 0.32);
+
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + idx * 0.13);
+          osc.stop(now + idx * 0.13 + 0.34);
+        });
+      } catch (e) {
+        // 브라우저 오디오 정책 또는 미지원 환경 무시
+      }
+    }
+
+    // 멘트 음성 나레이션 재생 (한국어 TTS)
+    function speakCountdownFinishNarration(force = false) {
+      if (!force && !gameState.countdownSoundEnabled) return;
+      stopNarration();
+
+      if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
+        playCountdownFinishSound(true);
+        showToast('브라우저 음성 합성을 지원하지 않아 효과음으로 대체했습니다.');
+        return;
+      }
+
+      try {
+        const utterance = new SpeechSynthesisUtterance(COUNTDOWN_FINISH_MENT);
+        utterance.lang = 'ko-KR';
+        utterance.rate = 1.05;
+        utterance.pitch = 1.08;
+        utterance.volume = 1.0;
+
+        const voices = window.speechSynthesis.getVoices();
+        const koVoice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith('ko'));
+        if (koVoice) {
+          utterance.voice = koVoice;
+        }
+
+        utterance.onerror = () => {
+          playCountdownFinishSound(true);
+        };
+
+        window.speechSynthesis.speak(utterance);
+      } catch (e) {
+        playCountdownFinishSound(true);
+      }
+    }
+
+    // 카운트다운 종료 시 팡파레 효과음 + 멘트 나레이션 순차 실행
+    function triggerFinishAudioAndNarration(force = false) {
+      if (!force && !gameState.countdownSoundEnabled) return;
+      playCountdownFinishSound(force);
+      stopNarration();
+      narrationTimeout = setTimeout(() => {
+        speakCountdownFinishNarration(force);
+      }, 420);
+    }
+
+    // "다시 듣기" 버튼 핸들러 (사용자가 직접 누를 때는 강제 재생)
+    function replayFinishNarration() {
+      triggerFinishAudioAndNarration(true);
+    }
+
+    // 카운트다운 인터벌 정리
+    function clearCountdownInterval() {
+      if (countdownInterval !== null) {
+        clearInterval(countdownInterval);
+        countdownInterval = null;
+      }
+    }
+
+    // 카운트다운 종료 처리
+    function handleCountdownComplete() {
+      clearCountdownInterval();
+      gameState.countdownRemainingSec = 0;
+      gameState.countdownRunning = false;
+      gameState.countdownFinished = true;
+      gameState.countdownBannerVisible = true;
+      triggerFinishAudioAndNarration(false);
+      updateCountdownBannerVisibility();
+      render();
+    }
+
+    // 카운트다운 인터벌 시작/재개
+    function startCountdownTick() {
+      clearCountdownInterval();
+      if (!gameState.countdownRunning || gameState.countdownRemainingSec <= 0) return;
+
+      countdownInterval = setInterval(() => {
+        if (!gameState.countdownRunning) {
+          clearCountdownInterval();
+          return;
+        }
+        if (gameState.countdownRemainingSec > 1) {
+          gameState.countdownRemainingSec -= 1;
+          updateTimerDomOnly();
+        } else {
+          handleCountdownComplete();
+        }
+      }, 1000);
+    }
+
+    // 3·6·9 챕터(3의 배수 챕터) 완료 시 타이머 초기화 및 시작
+    function triggerChapterCountdownIfNeeded(chapterNum) {
+      clearCountdownInterval();
+      stopNarration();
+      gameState.countdownFinished = false;
+      gameState.countdownBannerVisible = false;
+      updateCountdownBannerVisibility();
+
+      if (chapterNum % 3 === 0) {
+        gameState.countdownRemainingSec = Math.max(1, gameState.countdownMinutes) * 60;
+        gameState.countdownRunning = true;
+        startCountdownTick();
+      } else {
+        gameState.countdownRemainingSec = 0;
+        gameState.countdownRunning = false;
+      }
+    }
+
+    // 일시정지 / 재개 토글
+    function toggleCountdownPause() {
+      if (gameState.countdownFinished || gameState.countdownRemainingSec <= 0) return;
+      gameState.countdownRunning = !gameState.countdownRunning;
+      if (gameState.countdownRunning) {
+        startCountdownTick();
+      } else {
+        clearCountdownInterval();
+      }
+      render();
+    }
+
+    // 즉시 완료(건너뛰기)
+    function skipCountdownNow() {
+      handleCountdownComplete();
+    }
+
+    // 타이머 사운드/나레이션 알림 토글
+    function toggleCountdownSound() {
+      gameState.countdownSoundEnabled = !gameState.countdownSoundEnabled;
+      if (!gameState.countdownSoundEnabled) {
+        stopNarration();
+      }
+      render();
+    }
+
+    // 강조 멘트 배너 닫기
+    function dismissCountdownBanner() {
+      gameState.countdownBannerVisible = false;
+      updateCountdownBannerVisibility();
+    }
+
+    function updateCountdownBannerVisibility() {
+      const banner = document.getElementById('countdownAlertBanner');
+      if (!banner) return;
+      if (gameState.countdownBannerVisible && gameState.screen === 'summary') {
+        banner.classList.remove('hidden');
+      } else {
+        banner.classList.add('hidden');
+      }
+    }
+
+    // 초 단위를 mm:ss 문자열로 포맷
+    function formatMmSs(totalSec) {
+      const safeSec = Math.max(0, Math.floor(totalSec));
+      const mins = Math.floor(safeSec / 60);
+      const secs = safeSec % 60;
+      return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+
+    // 매초 전체 화면 재렌더 대신 타이머 숫자만 부드럽게 갱신
+    function updateTimerDomOnly() {
+      const displayEl = document.getElementById('countdownClockDisplay');
+      const progressEl = document.getElementById('countdownProgressBar');
+      if (displayEl) {
+        displayEl.textContent = formatMmSs(gameState.countdownRemainingSec);
+      }
+      if (progressEl) {
+        const totalSec = Math.max(1, gameState.countdownMinutes * 60);
+        const pct = Math.max(0, Math.min(100, (gameState.countdownRemainingSec / totalSec) * 100));
+        progressEl.style.width = `${pct}%`;
+      }
+    }
+
+    // 하단 토스트 메시지 표시
+    function showToast(msg) {
+      const el = document.getElementById('toastBanner');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add('hidden');
+      }, 2400);
+    }
+
+    // 지정 챕터 이전까지 플레이어가 소모한 누적 칩 합계 계산
+    function getUsedChipsBefore(playerIdx, upToChapterExclusive) {
+      let used = 0;
+      for (let c = 0; c < upToChapterExclusive; c++) {
+        const bets = gameState.chapterBets[c]?.[playerIdx] || [0, 0, 0, 0, 0, 0, 0];
+        used += bets.reduce((a, b) => a + b, 0);
+      }
+      return used;
+    }
+
+    // 지정 챕터(포함)까지의 누적 말별/플레이어별 베팅 통계 집계
+    function getAccumulatedStats(upToChapterInclusive) {
+      const horseTotals = [0, 0, 0, 0, 0, 0, 0];
+      const playerHorseTotals = Array.from({ length: gameState.playerCount }, () => [0, 0, 0, 0, 0, 0, 0]);
+      const playerUsedTotals = Array(gameState.playerCount).fill(0);
+
+      for (let c = 0; c <= upToChapterInclusive; c++) {
+        const chapterData = gameState.chapterBets[c];
+        if (!chapterData) continue;
+        for (let p = 0; p < gameState.playerCount; p++) {
+          const pBets = chapterData[p] || [0, 0, 0, 0, 0, 0, 0];
+          for (let h = 0; h < 7; h++) {
+            const val = pBets[h] || 0;
+            horseTotals[h] += val;
+            playerHorseTotals[p][h] += val;
+            playerUsedTotals[p] += val;
+          }
+        }
+      }
+
+      const grandTotal = horseTotals.reduce((a, b) => a + b, 0);
+      const maxHorseBet = Math.max(...horseTotals);
+
+      return {
+        horseTotals,
+        playerHorseTotals,
+        playerUsedTotals,
+        grandTotal,
+        maxHorseBet,
+      };
+    }
+
+    // 선택된 반올림 옵션 적용
+    function applyRounding(num) {
+      if (gameState.roundingMode === 'floor') return Math.floor(num);
+      if (gameState.roundingMode === 'ceil') return Math.ceil(num);
+      return Math.round(num);
+    }
+
+    // ---------- 설정 화면 핸들러 ----------
+
+    // 플레이어 인원 수 조절 (최소 2명 ~ 최대 18명)
+    function changePlayerCount(delta) {
+      const next = Math.min(18, Math.max(2, gameState.playerCount + delta));
+      gameState.playerCount = next;
+      while (gameState.playerNames.length < next) {
+        gameState.playerNames.push(`플레이어 ${gameState.playerNames.length + 1}`);
+      }
+      render();
+    }
+
+    function updateSetupPlayerName(idx, value) {
+      gameState.playerNames[idx] = value;
+    }
+
+    // 진행 챕터 수 조절 (1 ~ 12챕터)
+    function changeTotalChapters(delta) {
+      gameState.totalChapters = Math.min(12, Math.max(1, gameState.totalChapters + delta));
+      render();
+    }
+
+    function setTotalChaptersDirect(val) {
+      const parsed = parseInt(val, 10);
+      if (!isNaN(parsed)) {
+        gameState.totalChapters = Math.min(12, Math.max(1, parsed));
+      }
+      render();
+    }
+
+    // 시작 칩 조절 (5단위, 5 ~ 100칩)
+    function changeStartingChips(delta) {
+      gameState.startingChips = Math.min(100, Math.max(5, gameState.startingChips + delta));
+      render();
+    }
+
+    // 챕터당 최대 베팅 칩 조절 (1단위, 1 ~ 10칩)
+    function changeMaxBetPerChapter(delta) {
+      gameState.maxBetPerChapter = Math.min(10, Math.max(1, gameState.maxBetPerChapter + delta));
+      render();
+    }
+
+    // 3·6·9 챕터 카운트다운 시간(분) 조절 (1 ~ 30분)
+    function changeCountdownMinutes(delta) {
+      gameState.countdownMinutes = Math.min(30, Math.max(1, gameState.countdownMinutes + delta));
+      render();
+    }
+
+    function setCountdownMinutesDirect(val) {
+      const parsed = parseInt(val, 10);
+      if (!isNaN(parsed)) {
+        gameState.countdownMinutes = Math.min(30, Math.max(1, parsed));
+      }
+      render();
+    }
+
+    // 게임 시작 및 상태 초기화
+    function startGame() {
+      try {
+        clearCountdownInterval();
+        stopNarration();
+        const names = [];
+        for (let i = 0; i < gameState.playerCount; i++) {
+          const trimmed = (gameState.playerNames[i] || '').trim();
+          names.push(trimmed || `플레이어 ${i + 1}`);
+        }
+        gameState.playerNames = names;
+
+        gameState.chapterBets = Array.from({ length: gameState.totalChapters }, () =>
+          Array.from({ length: gameState.playerCount }, () => [0, 0, 0, 0, 0, 0, 0])
+        );
+        gameState.currentChapter = 1;
+        gameState.rank1 = null;
+        gameState.rank2 = null;
+        gameState.rank3 = null;
+        gameState.confirmReset = false;
+        gameState.countdownRemainingSec = 0;
+        gameState.countdownRunning = false;
+        gameState.countdownFinished = false;
+        gameState.countdownBannerVisible = false;
+        updateCountdownBannerVisibility();
+        gameState.screen = 'betting';
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        render();
+      } catch (err) {
+        showToast('게임 시작 중 오류가 발생했습니다.');
+      }
+    }
+
+    // 헤더 '처음으로' 2단계 확인 복귀
+    function confirmResetToSetup() {
+      if (!gameState.confirmReset) {
+        gameState.confirmReset = true;
+        showToast('한 번 더 누르면 첫 설정 화면으로 돌아갑니다.');
+        setTimeout(() => {
+          gameState.confirmReset = false;
+        }, 3000);
+        return;
+      }
+      clearCountdownInterval();
+      stopNarration();
+      gameState.confirmReset = false;
+      gameState.countdownRunning = false;
+      gameState.countdownBannerVisible = false;
+      updateCountdownBannerVisibility();
+      gameState.screen = 'setup';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      render();
+    }
+
+    // ---------- 챕터별 베팅 핸들러 ----------
+
+    function changeChapterBet(playerIdx, horseIdx, delta) {
+      const cIdx = gameState.currentChapter - 1;
+      const currentArr = gameState.chapterBets[cIdx][playerIdx];
+      const currentVal = currentArr[horseIdx];
+
+      if (delta < 0) {
+        if (currentVal <= 0) return;
+        currentArr[horseIdx] = currentVal - 1;
+        render();
+        return;
+      }
+
+      const usedBefore = getUsedChipsBefore(playerIdx, cIdx);
+      const remainingBeforeChapter = gameState.startingChips - usedBefore;
+      const chapterTotalUsed = currentArr.reduce((a, b) => a + b, 0);
+
+      if (chapterTotalUsed >= gameState.maxBetPerChapter) {
+        showToast(`한 챕터당 최대 ${gameState.maxBetPerChapter}칩까지만 베팅할 수 있습니다.`);
+        return;
+      }
+      if (chapterTotalUsed >= remainingBeforeChapter) {
+        showToast(`${gameState.playerNames[playerIdx]}님의 보유 칩이 부족합니다.`);
+        return;
+      }
+
+      currentArr[horseIdx] = currentVal + 1;
+      render();
+    }
+
+    function clearPlayerChapterBet(playerIdx) {
+      const cIdx = gameState.currentChapter - 1;
+      gameState.chapterBets[cIdx][playerIdx] = [0, 0, 0, 0, 0, 0, 0];
+      render();
+    }
+
+    function finishChapterBetting() {
+      gameState.screen = 'summary';
+      triggerChapterCountdownIfNeeded(gameState.currentChapter);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      render();
+    }
+
+    function backToBettingFromSummary() {
+      clearCountdownInterval();
+      stopNarration();
+      gameState.countdownRunning = false;
+      gameState.countdownBannerVisible = false;
+      updateCountdownBannerVisibility();
+      gameState.screen = 'betting';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      render();
+    }
+
+    // ---------- 중간 집계 / 다음 챕터 / 최종 정산 핸들러 ----------
+
+    function proceedNextChapter() {
+      clearCountdownInterval();
+      stopNarration();
+      gameState.countdownRunning = false;
+      gameState.countdownBannerVisible = false;
+      updateCountdownBannerVisibility();
+
+      if (gameState.currentChapter < gameState.totalChapters) {
+        gameState.currentChapter += 1;
+        gameState.screen = 'betting';
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        render();
+      } else {
+        gameState.screen = 'result';
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        render();
+      }
+    }
+
+    function selectFinalRank(rankPos, horseId) {
+      if (rankPos === 1) {
+        if (gameState.rank2 === horseId) gameState.rank2 = null;
+        if (gameState.rank3 === horseId) gameState.rank3 = null;
+        gameState.rank1 = (gameState.rank1 === horseId) ? null : horseId;
+      } else if (rankPos === 2) {
+        if (gameState.rank1 === horseId) gameState.rank1 = null;
+        if (gameState.rank3 === horseId) gameState.rank3 = null;
+        gameState.rank2 = (gameState.rank2 === horseId) ? null : horseId;
+      } else if (rankPos === 3) {
+        if (gameState.rank1 === horseId) gameState.rank1 = null;
+        if (gameState.rank2 === horseId) gameState.rank2 = null;
+        gameState.rank3 = (gameState.rank3 === horseId) ? null : horseId;
+      }
+      render();
+    }
+
+    function setPayoutMode(mode) {
+      gameState.payoutMode = mode;
+      render();
+    }
+
+    function setRoundingMode(mode) {
+      gameState.roundingMode = mode;
+      render();
+    }
+
+    function backToLastSummary() {
+      gameState.currentChapter = gameState.totalChapters;
+      gameState.screen = 'summary';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      render();
+    }
+
+    function resetToSetupDirect() {
+      clearCountdownInterval();
+      stopNarration();
+      gameState.countdownRunning = false;
+      gameState.countdownBannerVisible = false;
+      updateCountdownBannerVisibility();
+      gameState.screen = 'setup';
+      gameState.confirmReset = false;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      render();
+    }
+
+    // ---------- 화면 렌더링 함수 ----------
+
+    function renderSetupScreen() {
+      const nameInputsHtml = Array.from({ length: gameState.playerCount }, (_, idx) => `
+        <div class="flex items-center gap-2 bg-board-950/80 border border-slate-800 rounded-xl px-3 py-2 focus-within:border-amber-400/60 transition">
+          <span class="w-6 h-6 rounded-lg bg-slate-800 text-amber-300 font-extrabold text-xs flex items-center justify-center shrink-0">${idx + 1}</span>
+          <input
+            type="text"
+            value="${gameState.playerNames[idx] || `플레이어 ${idx + 1}`}"
+            onchange="updateSetupPlayerName(${idx}, this.value)"
+            placeholder="플레이어 ${idx + 1}"
+            class="w-full bg-transparent text-sm font-semibold text-white placeholder-slate-500 focus:outline-none"
+          />
+        </div>
+      `).join('');
+
+      return `
+        <section class="glass-card rounded-2xl p-5 sm:p-6 space-y-6">
+          <div class="border-b border-slate-800/90 pb-4">
+            <h2 class="text-lg sm:text-xl font-extrabold text-white">새 레이스 설정</h2>
+            <p class="text-xs sm:text-sm text-slate-400 mt-1">참가 인원과 이름, 진행할 총 챕터(라운드) 수를 설정한 뒤 게임을 시작하세요.</p>
+          </div>
+
+          <!-- 인원 수 & 진행 챕터 수 -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="p-4 rounded-2xl bg-board-950/80 border border-slate-800 flex items-center justify-between">
+              <div>
+                <div class="text-sm font-bold text-white">플레이어 인원</div>
+                <div class="text-xs text-slate-400 mt-0.5">2명 ~ 18명 설정 가능</div>
+              </div>
+              <div class="flex items-center gap-2 bg-board-900 p-1.5 rounded-xl border border-slate-800">
+                <button onclick="changePlayerCount(-1)" class="btn-press w-9 h-9 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-extrabold text-lg flex items-center justify-center">−</button>
+                <span class="w-11 text-center text-lg font-extrabold text-amber-400">${gameState.playerCount}명</span>
+                <button onclick="changePlayerCount(1)" class="btn-press w-9 h-9 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-extrabold text-lg flex items-center justify-center">+</button>
+              </div>
+            </div>
+
+            <div class="p-4 rounded-2xl bg-board-950/80 border border-slate-800 flex items-center justify-between">
+              <div>
+                <div class="text-sm font-bold text-white">진행 챕터(라운드) 수</div>
+                <div class="text-xs text-slate-400 mt-0.5">1 ~ 12챕터 직접 입력/조절</div>
+              </div>
+              <div class="flex items-center gap-1.5 bg-board-900 p-1.5 rounded-xl border border-slate-800">
+                <button onclick="changeTotalChapters(-1)" class="btn-press w-9 h-9 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-extrabold text-lg flex items-center justify-center">−</button>
+                <input
+                  type="number"
+                  inputmode="numeric"
+                  min="1"
+                  max="12"
+                  value="${gameState.totalChapters}"
+                  onchange="setTotalChaptersDirect(this.value)"
+                  class="w-11 text-center bg-transparent text-lg font-extrabold text-emerald-400 focus:outline-none"
+                  aria-label="진행 챕터 수"
+                />
+                <button onclick="changeTotalChapters(1)" class="btn-press w-9 h-9 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-extrabold text-lg flex items-center justify-center">+</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 시작 칩 & 챕터당 최대 베팅 제한 -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="p-3.5 rounded-xl bg-board-950/60 border border-slate-800/80 flex items-center justify-between">
+              <div>
+                <div class="text-xs font-bold text-slate-200">1인당 시작 보유 칩</div>
+                <div class="text-[11px] text-slate-400">기본 규칙: 20칩 (5단위)</div>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button onclick="changeStartingChips(-5)" class="btn-press w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">−</button>
+                <span class="w-12 text-center text-sm font-extrabold text-sky-300">${gameState.startingChips}칩</span>
+                <button onclick="changeStartingChips(5)" class="btn-press w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">+</button>
+              </div>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-board-950/60 border border-slate-800/80 flex items-center justify-between">
+              <div>
+                <div class="text-xs font-bold text-slate-200">챕터당 최대 베팅 제한</div>
+                <div class="text-[11px] text-slate-400">기본 규칙: 한 챕터 최대 3칩</div>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button onclick="changeMaxBetPerChapter(-1)" class="btn-press w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">−</button>
+                <span class="w-12 text-center text-sm font-extrabold text-amber-300">${gameState.maxBetPerChapter}칩</span>
+                <button onclick="changeMaxBetPerChapter(1)" class="btn-press w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">+</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3·6·9 챕터 카운트다운 시간 설정 -->
+          <div class="p-4 rounded-2xl bg-amber-950/20 border border-amber-400/30 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div class="text-sm font-bold text-amber-200 flex items-center gap-1.5">
+                <span>⏱️</span>
+                <span>3·6·9 챕터 카운트다운 시간(분)</span>
+              </div>
+              <div class="text-xs text-slate-400 mt-0.5">3, 6, 9챕터 베팅 완료 시 타이머 시작 · 1 ~ 30분 설정 (기본 5분)</div>
+            </div>
+            <div class="flex items-center gap-1.5 bg-board-900 p-1.5 rounded-xl border border-slate-800">
+              <button onclick="changeCountdownMinutes(-1)" class="btn-press w-9 h-9 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-extrabold text-lg flex items-center justify-center">−</button>
+              <input
+                type="number"
+                inputmode="numeric"
+                min="1"
+                max="30"
+                value="${gameState.countdownMinutes}"
+                onchange="setCountdownMinutesDirect(this.value)"
+                class="w-12 text-center bg-transparent text-base font-extrabold text-amber-300 focus:outline-none"
+                aria-label="3·6·9 챕터 카운트다운 시간(분)"
+              />
+              <span class="text-xs font-bold text-slate-400 pr-1">분</span>
+              <button onclick="changeCountdownMinutes(1)" class="btn-press w-9 h-9 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-extrabold text-lg flex items-center justify-center">+</button>
+            </div>
+          </div>
+
+          <!-- 플레이어 이름 입력 -->
+          <div>
+            <div class="flex items-center justify-between mb-2.5">
+              <label class="text-sm font-bold text-white">플레이어 이름 설정</label>
+              <span class="text-xs text-slate-400">탭하여 이름 수정</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              ${nameInputsHtml}
+            </div>
+          </div>
+
+          <!-- 시작 버튼 -->
+          <button onclick="startGame()" class="btn-press w-full py-4 rounded-2xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 font-extrabold text-base sm:text-lg shadow-xl shadow-amber-500/20">
+            챕터 1 베팅 시작하기 →
+          </button>
+        </section>
+      `;
+    }
+
+    function renderBettingScreen() {
+      const cIdx = gameState.currentChapter - 1;
+      const chapterBets = gameState.chapterBets[cIdx];
+
+      let chapterTotalChips = 0;
+      chapterBets.forEach(arr => {
+        chapterTotalChips += arr.reduce((a, b) => a + b, 0);
+      });
+
+      const playerCardsHtml = Array.from({ length: gameState.playerCount }, (_, pIdx) => {
+        const pName = gameState.playerNames[pIdx];
+        const usedBefore = getUsedChipsBefore(pIdx, cIdx);
+        const pChapterArr = chapterBets[pIdx];
+        const usedThisChapter = pChapterArr.reduce((a, b) => a + b, 0);
+        const remainingChips = gameState.startingChips - usedBefore - usedThisChapter;
+
+        const horseButtonsHtml = HORSES.map((h, hIdx) => {
+          const betCount = pChapterArr[hIdx];
+          const isActive = betCount > 0;
+          return `
+            <div class="p-2.5 rounded-xl border ${isActive ? `${h.border} bg-slate-800/90` : 'border-slate-800 bg-board-950/75'} flex flex-col items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full ${h.color}"></span>
+                <span class="text-xs font-bold ${isActive ? 'text-white' : 'text-slate-300'}">${h.id}번 말</span>
+              </div>
+              <div class="flex items-center justify-between w-full gap-1 bg-board-900 rounded-lg p-1 border border-slate-800/90">
+                <button
+                  onclick="changeChapterBet(${pIdx}, ${hIdx}, -1)"
+                  class="btn-press w-7 h-7 rounded-md ${betCount > 0 ? 'bg-slate-700 hover:bg-slate-600 text-white' : 'bg-slate-900 text-slate-600'} font-extrabold text-sm flex items-center justify-center"
+                >−</button>
+                <span class="text-sm font-extrabold ${isActive ? 'text-amber-300' : 'text-slate-400'}">${betCount}</span>
+                <button
+                  onclick="changeChapterBet(${pIdx}, ${hIdx}, 1)"
+                  class="btn-press w-7 h-7 rounded-md bg-slate-800 hover:bg-emerald-600 text-white font-extrabold text-sm flex items-center justify-center"
+                >+</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div class="glass-card rounded-2xl p-4 sm:p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-800">
+              <div class="flex items-center gap-2">
+                <span class="w-7 h-7 rounded-xl bg-amber-400/20 border border-amber-400/40 text-amber-300 font-extrabold text-xs flex items-center justify-center">${pIdx + 1}</span>
+                <h3 class="text-base font-extrabold text-white">${pName}</h3>
+              </div>
+
+              <div class="flex items-center gap-2">
+                <span class="px-2.5 py-1 rounded-lg bg-board-950 border border-slate-800 text-xs font-bold text-amber-300">
+                  이번 챕터: ${usedThisChapter} / ${gameState.maxBetPerChapter}칩
+                </span>
+                <span class="px-2.5 py-1 rounded-lg bg-board-950 border border-slate-800 text-xs font-bold text-sky-300">
+                  남은 칩: ${remainingChips}개
+                </span>
+                ${usedThisChapter > 0 ? `
+                  <button onclick="clearPlayerChapterBet(${pIdx})" class="btn-press px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-slate-300">
+                    초기화
+                  </button>
+                ` : ''}
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
+              ${horseButtonsHtml}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <section class="glass-card rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded-lg bg-amber-400 text-slate-950 font-extrabold text-xs">CHAPTER ${gameState.currentChapter} / ${gameState.totalChapters}</span>
+              <h2 class="text-base sm:text-lg font-extrabold text-white">챕터 ${gameState.currentChapter} 베팅 입력</h2>
+            </div>
+            <p class="text-xs text-slate-400 mt-1">각 플레이어는 원하는 말에 최대 <strong class="text-slate-200">${gameState.maxBetPerChapter}칩</strong>까지 나누어 베팅할 수 있습니다. (0칩 패스 가능)</p>
+          </div>
+          <div class="px-3.5 py-2 rounded-xl bg-board-950 border border-slate-800 text-right">
+            <div class="text-[11px] text-slate-400">이번 챕터 입력된 총 칩</div>
+            <div class="text-base font-extrabold text-emerald-400">${chapterTotalChips}칩</div>
+          </div>
+        </section>
+
+        <section class="space-y-3.5">
+          ${playerCardsHtml}
+        </section>
+
+        <section class="pt-2 flex flex-col sm:flex-row gap-2.5">
+          <button onclick="finishChapterBetting()" class="btn-press flex-1 py-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-emerald-400 hover:from-emerald-400 hover:to-emerald-300 text-slate-950 font-extrabold text-base shadow-xl shadow-emerald-500/20">
+            챕터 ${gameState.currentChapter} 베팅 완료 · 중간 집계 보기 →
+          </button>
+        </section>
+      `;
+    }
+
+    function renderSummaryScreen() {
+      const cIdx = gameState.currentChapter - 1;
+      const stats = getAccumulatedStats(cIdx);
+      const isLastChapter = gameState.currentChapter >= gameState.totalChapters;
+      const isMilestoneChapter = gameState.currentChapter % 3 === 0;
+      const sortedHorseTotals = [...stats.horseTotals].sort((a, b) => b - a);
+
+      const totalSec = Math.max(1, gameState.countdownMinutes * 60);
+      const remainingPct = Math.max(0, Math.min(100, (gameState.countdownRemainingSec / totalSec) * 100));
+
+      const countdownPanelHtml = isMilestoneChapter ? `
+        <section class="glass-card rounded-2xl p-4 sm:p-5 border ${gameState.countdownFinished ? 'border-amber-400/70 bg-amber-950/25' : 'border-sky-400/40'} space-y-3.5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="px-2.5 py-0.5 rounded-lg ${gameState.countdownFinished ? 'bg-amber-400 text-slate-950' : 'bg-sky-500/20 text-sky-300 border border-sky-500/40'} font-extrabold text-xs">
+                  ${gameState.countdownFinished ? '🔔 카운트다운 종료' : `⏱️ 챕터 ${gameState.currentChapter} 휴식/집결 타이머`}
+                </span>
+                <span class="text-xs text-slate-400">설정 시간: ${gameState.countdownMinutes}분</span>
+              </div>
+              <div class="mt-1.5 flex items-baseline gap-3">
+                <span id="countdownClockDisplay" class="text-3xl sm:text-4xl font-extrabold tracking-tight ${gameState.countdownFinished ? 'text-amber-300' : 'text-white'}">
+                  ${formatMmSs(gameState.countdownRemainingSec)}
+                </span>
+                <span class="text-xs font-semibold ${gameState.countdownFinished ? 'text-amber-200' : 'text-slate-400'}">
+                  ${gameState.countdownFinished ? '나레이션 안내 완료!' : (gameState.countdownRunning ? '카운트다운 진행 중...' : '일시정지됨')}
+                </span>
+              </div>
+            </div>
+
+            <!-- 타이머 제어 버튼 그룹 -->
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="toggleCountdownSound()" class="btn-press px-3 py-2 rounded-xl text-xs font-bold border ${gameState.countdownSoundEnabled ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40' : 'bg-slate-800 text-slate-400 border-slate-700'}">
+                ${gameState.countdownSoundEnabled ? '🔊 음성·효과음 ON' : '🔇 음성·효과음 OFF'}
+              </button>
+              ${!gameState.countdownFinished ? `
+                <button onclick="toggleCountdownPause()" class="btn-press px-3 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white border border-slate-700">
+                  ${gameState.countdownRunning ? '⏸ 일시정지' : '▶ 재개'}
+                </button>
+                <button onclick="skipCountdownNow()" class="btn-press px-3 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                  ⏭ 즉시 완료
+                </button>
+              ` : `
+                <button onclick="replayFinishNarration()" class="btn-press px-3 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-400/30">
+                  🎙️ 멘트 다시 듣기
+                </button>
+              `}
+            </div>
+          </div>
+
+          <!-- 남은 시간 진행 바 -->
+          <div class="w-full h-2.5 rounded-full bg-slate-900 overflow-hidden border border-slate-800">
+            <div id="countdownProgressBar" class="h-full rounded-full transition-all duration-500 ${gameState.countdownFinished ? 'bg-amber-400' : 'bg-gradient-to-r from-sky-400 to-emerald-400'}" style="width: ${gameState.countdownFinished ? 100 : remainingPct}%;"></div>
+          </div>
+
+          ${gameState.countdownFinished ? `
+            <div class="p-3.5 rounded-xl bg-amber-400/15 border border-amber-400/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <p class="text-sm sm:text-base font-extrabold text-amber-200">
+                📣 "${COUNTDOWN_FINISH_MENT}"
+              </p>
+              ${!isLastChapter ? `
+                <button onclick="proceedNextChapter()" class="btn-press shrink-0 px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs sm:text-sm shadow-lg">
+                  챕터 ${gameState.currentChapter + 1} 시작하기 →
+                </button>
+              ` : ''}
+            </div>
+          ` : ''}
+        </section>
+      ` : '';
+
+      const horseBarsHtml = HORSES.map((h, hIdx) => {
+        const total = stats.horseTotals[hIdx];
+        const pct = stats.grandTotal > 0 ? Math.round((total / stats.grandTotal) * 100) : 0;
+        const isMostBet = stats.maxHorseBet > 0 && total === stats.maxHorseBet;
+        const rank = total > 0 ? sortedHorseTotals.indexOf(total) + 1 : null;
+
+        return `
+          <div class="p-3.5 rounded-xl border ${isMostBet ? 'border-amber-400/60 bg-amber-950/20' : 'border-slate-800 bg-board-950/75'}">
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <div class="flex items-center gap-2">
+                <span class="w-3 h-3 rounded-full ${h.color}"></span>
+                <span class="text-sm font-extrabold text-white">${h.name}</span>
+                ${isMostBet ? `<span class="px-2 py-0.5 rounded-md bg-amber-400 text-slate-950 text-[10px] font-extrabold">🔥 최다 베팅 쏠림</span>` : ''}
+                ${!isMostBet && rank === 2 ? `<span class="px-2 py-0.5 rounded-md bg-slate-700 text-slate-200 text-[10px] font-bold">2위 쏠림</span>` : ''}
+              </div>
+              <div class="text-right">
+                <span class="text-base font-extrabold ${isMostBet ? 'text-amber-300' : 'text-white'}">${total}칩</span>
+                <span class="text-xs font-semibold text-slate-400 ml-1">(${pct}%)</span>
+              </div>
+            </div>
+            <div class="w-full h-3 rounded-full bg-slate-900 overflow-hidden border border-slate-800">
+              <div class="h-full rounded-full bg-gradient-to-r ${h.bar} transition-all duration-300" style="width: ${pct}%;"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const playerTableRowsHtml = Array.from({ length: gameState.playerCount }, (_, pIdx) => {
+        const pName = gameState.playerNames[pIdx];
+        const pHorseArr = stats.playerHorseTotals[pIdx];
+        const usedTotal = stats.playerUsedTotals[pIdx];
+        const remain = gameState.startingChips - usedTotal;
+
+        const cellsHtml = pHorseArr.map(val => `
+          <td class="px-2 py-2.5 text-center font-bold ${val > 0 ? 'text-amber-300 bg-amber-500/5' : 'text-slate-600'}">
+            ${val > 0 ? val : '-'}
+          </td>
+        `).join('');
+
+        return `
+          <tr class="border-t border-slate-800/80">
+            <td class="px-3 py-2.5 font-bold text-white whitespace-nowrap">${pName}</td>
+            ${cellsHtml}
+            <td class="px-2.5 py-2.5 text-center font-extrabold text-emerald-400 whitespace-nowrap">${usedTotal}칩</td>
+            <td class="px-2.5 py-2.5 text-center font-bold text-sky-300 whitespace-nowrap">${remain}칩</td>
+          </tr>
+        `;
+      }).join('');
+
+      return `
+        <section class="glass-card rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded-lg bg-sky-500/20 text-sky-300 border border-sky-500/30 font-extrabold text-xs">챕터 ${gameState.currentChapter} 종료 집계</span>
+              <h2 class="text-base sm:text-lg font-extrabold text-white">말별 베팅 쏠림 현황표</h2>
+            </div>
+            <p class="text-xs text-slate-400 mt-1">1챕터부터 ${gameState.currentChapter}챕터까지 누적된 말별 칩 분포입니다.</p>
+          </div>
+          <div class="px-3.5 py-2 rounded-xl bg-board-950 border border-slate-800 text-right">
+            <div class="text-[11px] text-slate-400">현재 누적 총 판돈</div>
+            <div class="text-lg font-extrabold text-amber-400">${stats.grandTotal}칩</div>
+          </div>
+        </section>
+
+        ${countdownPanelHtml}
+
+        <section class="glass-card rounded-2xl p-4 sm:p-5 space-y-2.5">
+          <div class="flex items-center justify-between mb-1">
+            <h3 class="text-sm font-extrabold text-slate-200">1번 ~ 7번 말 누적 베팅량 & 점유율</h3>
+            <span class="text-xs text-slate-400">칩이 많이 몰릴수록 배당률은 낮아집니다</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            ${horseBarsHtml}
+          </div>
+        </section>
+
+        <section class="glass-card rounded-2xl p-4 sm:p-5">
+          <h3 class="text-sm font-extrabold text-slate-200 mb-3">플레이어별 누적 베팅 내역</h3>
+          <div class="overflow-x-auto thin-scroll rounded-xl border border-slate-800 bg-board-950/70">
+            <table class="w-full text-xs">
+              <thead>
+                <tr class="bg-board-900 text-slate-300 font-bold">
+                  <th class="px-3 py-2.5 text-left">플레이어</th>
+                  <th class="px-2 py-2.5 text-center">1번</th>
+                  <th class="px-2 py-2.5 text-center">2번</th>
+                  <th class="px-2 py-2.5 text-center">3번</th>
+                  <th class="px-2 py-2.5 text-center">4번</th>
+                  <th class="px-2 py-2.5 text-center">5번</th>
+                  <th class="px-2 py-2.5 text-center">6번</th>
+                  <th class="px-2 py-2.5 text-center">7번</th>
+                  <th class="px-2.5 py-2.5 text-center text-emerald-300">누적 베팅</th>
+                  <th class="px-2.5 py-2.5 text-center text-sky-300">남은 칩</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${playerTableRowsHtml}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="pt-1 flex flex-col sm:flex-row gap-2.5">
+          <button onclick="backToBettingFromSummary()" class="btn-press sm:w-44 py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm border border-slate-700">
+            ← 챕터 ${gameState.currentChapter} 수정
+          </button>
+          <button onclick="proceedNextChapter()" class="btn-press flex-1 py-3.5 rounded-2xl bg-gradient-to-r ${isLastChapter ? 'from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 shadow-amber-500/20' : (gameState.countdownFinished && isMilestoneChapter ? 'from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 shadow-amber-500/20' : 'from-sky-400 to-sky-500 hover:from-sky-300 hover:to-sky-400 text-slate-950 shadow-sky-500/20')} font-extrabold text-base shadow-xl">
+            ${isLastChapter ? '🏁 모든 챕터 종료 · 최종 순위 선택하기 →' : `다음 챕터 (${gameState.currentChapter + 1} / ${gameState.totalChapters}챕터) 시작 →`}
+          </button>
+        </section>
+      `;
+    }
+
+    function renderResultScreen() {
+      const stats = getAccumulatedStats(gameState.totalChapters - 1);
+      const grandTotal = stats.grandTotal;
+
+      const ratios = gameState.payoutMode === 'top3'
+        ? { r1: 0.5, r2: 0.3, r3: 0.2 }
+        : { r1: 0.5, r2: 0.5, r3: 0.0 };
+
+      const pool1 = grandTotal * ratios.r1;
+      const pool2 = grandTotal * ratios.r2;
+      const pool3 = grandTotal * ratios.r3;
+
+      const betOn1 = gameState.rank1 ? stats.horseTotals[gameState.rank1 - 1] : 0;
+      const betOn2 = gameState.rank2 ? stats.horseTotals[gameState.rank2 - 1] : 0;
+      const betOn3 = gameState.rank3 ? stats.horseTotals[gameState.rank3 - 1] : 0;
+
+      const odds1 = (gameState.rank1 && betOn1 > 0) ? (pool1 / betOn1) : 0;
+      const odds2 = (gameState.rank2 && betOn2 > 0) ? (pool2 / betOn2) : 0;
+      const odds3 = (gameState.rank3 && betOn3 > 0) ? (pool3 / betOn3) : 0;
+
+      const buildRankSelector = (rankPos, title, badgeColor, selectedHorseId, poolAmt, betTotal, oddsVal) => {
+        const btns = HORSES.map(h => {
+          const isSelected = selectedHorseId === h.id;
+          const isUsedElsewhere = (rankPos !== 1 && gameState.rank1 === h.id) ||
+                                  (rankPos !== 2 && gameState.rank2 === h.id) ||
+                                  (rankPos !== 3 && gameState.rank3 === h.id);
+
+          let cls = 'h-10 rounded-xl font-extrabold text-sm btn-press ';
+          if (isSelected) {
+            cls += `${badgeColor} text-slate-950 shadow-lg`;
+          } else if (isUsedElsewhere) {
+            cls += 'bg-slate-900/50 text-slate-600 border border-slate-800/70';
+          } else {
+            cls += 'bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700';
+          }
+
+          return `<button onclick="selectFinalRank(${rankPos}, ${h.id})" class="${cls}">${h.id}번</button>`;
+        }).join('');
+
+        let infoText = '결승선 통과 말을 선택하세요';
+        if (selectedHorseId) {
+          if (betTotal > 0) {
+            infoText = `누적 ${betTotal}칩 베팅 · 배당 풀 ${poolAmt.toFixed(1)}칩 · 1칩당 ${oddsVal.toFixed(2)}배`;
+          } else {
+            infoText = `누적 0칩 베팅 · 베팅한 플레이어 없음 (풀 소멸)`;
+          }
+        }
+
+        return `
+          <div class="p-3.5 rounded-2xl bg-board-950/80 border border-slate-800">
+            <div class="flex items-center justify-between mb-2.5">
+              <span class="text-sm font-extrabold text-white">${title}</span>
+              <span class="text-xs font-bold px-2 py-0.5 rounded-md bg-slate-800 text-amber-300">
+                ${selectedHorseId ? `${selectedHorseId}번 말 선택됨` : '미선택'}
+              </span>
+            </div>
+            <div class="grid grid-cols-4 sm:grid-cols-7 gap-1.5">
+              ${btns}
+            </div>
+            <p class="mt-2.5 text-[11px] text-slate-400">${infoText}</p>
+          </div>
+        `;
+      };
+
+      const playerResults = Array.from({ length: gameState.playerCount }, (_, pIdx) => {
+        const pName = gameState.playerNames[pIdx];
+        const pBets = stats.playerHorseTotals[pIdx];
+        const usedTotal = stats.playerUsedTotals[pIdx];
+
+        const pBet1 = gameState.rank1 ? pBets[gameState.rank1 - 1] : 0;
+        const pBet2 = gameState.rank2 ? pBets[gameState.rank2 - 1] : 0;
+        const pBet3 = gameState.rank3 ? pBets[gameState.rank3 - 1] : 0;
+
+        const win1 = (gameState.rank1 && betOn1 > 0) ? (pBet1 / betOn1) * pool1 : 0;
+        const win2 = (gameState.rank2 && betOn2 > 0) ? (pBet2 / betOn2) * pool2 : 0;
+        const win3 = (gameState.rank3 && betOn3 > 0 && gameState.payoutMode === 'top3') ? (pBet3 / betOn3) * pool3 : 0;
+
+        const rawSum = win1 + win2 + win3;
+        const finalChips = applyRounding(rawSum);
+
+        return {
+          pIdx,
+          pName,
+          usedTotal,
+          pBet1,
+          pBet2,
+          pBet3,
+          win1,
+          win2,
+          win3,
+          rawSum,
+          finalChips,
+        };
+      });
+
+      const rankedPlayers = [...playerResults].sort((a, b) => {
+        if (b.finalChips !== a.finalChips) return b.finalChips - a.finalChips;
+        return b.rawSum - a.rawSum;
+      });
+
+      const allFinalScores = rankedPlayers.map(r => r.finalChips);
+      const isReadyToRank = gameState.rank1 !== null && gameState.rank2 !== null &&
+                            (gameState.payoutMode === 'top2' || gameState.rank3 !== null);
+
+      const rankingCardsHtml = rankedPlayers.map(r => {
+        const rankNum = (isReadyToRank && r.finalChips > 0) ? allFinalScores.indexOf(r.finalChips) + 1 : null;
+        let badge = `<span class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-400 text-xs font-extrabold">-</span>`;
+        let cardBorder = 'border-slate-800 bg-board-950/75';
+
+        if (rankNum === 1) {
+          badge = `<span class="px-2.5 py-1 rounded-lg bg-amber-400 text-slate-950 text-xs font-extrabold">👑 1위</span>`;
+          cardBorder = 'border-amber-400/60 bg-gradient-to-r from-amber-950/30 to-board-950/90';
+        } else if (rankNum === 2) {
+          badge = `<span class="px-2.5 py-1 rounded-lg bg-slate-300 text-slate-950 text-xs font-extrabold">🥈 2위</span>`;
+          cardBorder = 'border-slate-400/50 bg-board-950/90';
+        } else if (rankNum === 3) {
+          badge = `<span class="px-2.5 py-1 rounded-lg bg-amber-700 text-amber-100 text-xs font-extrabold">🥉 3위</span>`;
+        } else if (rankNum !== null) {
+          badge = `<span class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 text-xs font-extrabold">${rankNum}위</span>`;
+        }
+
+        const breakdownParts = [];
+        if (gameState.rank1) {
+          breakdownParts.push(`🥇 ${gameState.rank1}번(${r.pBet1}칩 → ${r.win1.toFixed(1)})`);
+        }
+        if (gameState.rank2) {
+          breakdownParts.push(`🥈 ${gameState.rank2}번(${r.pBet2}칩 → ${r.win2.toFixed(1)})`);
+        }
+        if (gameState.payoutMode === 'top3' && gameState.rank3) {
+          breakdownParts.push(`🥉 ${gameState.rank3}번(${r.pBet3}칩 → ${r.win3.toFixed(1)})`);
+        }
+
+        return `
+          <div class="p-4 rounded-2xl border ${cardBorder} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="space-y-1">
+              <div class="flex items-center gap-2">
+                ${badge}
+                <span class="text-base font-extrabold text-white">${r.pName}</span>
+                <span class="text-xs text-slate-400">(총 ${r.usedTotal}칩 베팅)</span>
+              </div>
+              <div class="text-xs text-slate-300 flex flex-wrap gap-x-3 gap-y-1">
+                ${breakdownParts.length > 0 ? breakdownParts.join(' · ') : '위에서 1·2·3등 말을 선택해 주세요'}
+              </div>
+            </div>
+
+            <div class="flex sm:flex-col items-baseline sm:items-end justify-between border-t sm:border-t-0 border-slate-800/80 pt-2 sm:pt-0">
+              <span class="text-[11px] text-slate-400">합산 ${r.rawSum.toFixed(1)}칩</span>
+              <span class="text-xl sm:text-2xl font-extrabold ${rankNum === 1 ? 'text-amber-300' : 'text-emerald-400'}">
+                ${r.finalChips}<span class="text-xs font-bold text-slate-300 ml-0.5">칩</span>
+              </span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <section class="glass-card rounded-2xl p-4 sm:p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3.5">
+            <div>
+              <h2 class="text-lg sm:text-xl font-extrabold text-white">🏁 결승 결과 체크 & 최종 정산</h2>
+              <p class="text-xs text-slate-400 mt-0.5">누적 총 판돈 <strong class="text-amber-300">${grandTotal}칩</strong>을 기준으로 자동 정산합니다.</p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="inline-flex rounded-xl bg-board-950 p-1 border border-slate-800 text-xs font-bold">
+                <button onclick="setPayoutMode('top2')" class="px-2.5 py-1 rounded-lg transition ${gameState.payoutMode === 'top2' ? 'bg-amber-400 text-slate-950' : 'text-slate-400 hover:text-white'}">
+                  1·2등 분배 (50:50)
+                </button>
+                <button onclick="setPayoutMode('top3')" class="px-2.5 py-1 rounded-lg transition ${gameState.payoutMode === 'top3' ? 'bg-amber-400 text-slate-950' : 'text-slate-400 hover:text-white'}">
+                  1·2·3등 분배 (50:30:20)
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            ${buildRankSelector(1, '🥇 1등 말 선택', 'bg-amber-400', gameState.rank1, pool1, betOn1, odds1)}
+            ${buildRankSelector(2, '🥈 2등 말 선택', 'bg-sky-300', gameState.rank2, pool2, betOn2, odds2)}
+            ${buildRankSelector(3, gameState.payoutMode === 'top3' ? '🥉 3등 말 선택 (20% 배당)' : '🥉 3등 말 체크 (기록용)', 'bg-emerald-400', gameState.rank3, pool3, betOn3, odds3)}
+          </div>
+        </section>
+
+        <section class="glass-card rounded-2xl p-4 sm:p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-base sm:text-lg font-extrabold text-white">최종 획득 칩 랭킹</h3>
+              <p class="text-xs text-slate-400">높은 칩 순서대로 자동 정렬됩니다.</p>
+            </div>
+
+            <div class="inline-flex rounded-xl bg-board-950 p-1 border border-slate-800 text-[11px] font-bold">
+              <button onclick="setRoundingMode('round')" class="px-2 py-1 rounded-lg ${gameState.roundingMode === 'round' ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-white'}">반올림</button>
+              <button onclick="setRoundingMode('floor')" class="px-2 py-1 rounded-lg ${gameState.roundingMode === 'floor' ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-white'}">버림</button>
+              <button onclick="setRoundingMode('ceil')" class="px-2 py-1 rounded-lg ${gameState.roundingMode === 'ceil' ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-white'}">올림</button>
+            </div>
+          </div>
+
+          <div class="space-y-2.5">
+            ${rankingCardsHtml}
+          </div>
+        </section>
+
+        <section class="pt-1 flex flex-col sm:flex-row gap-2.5">
+          <button onclick="backToLastSummary()" class="btn-press sm:w-44 py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm border border-slate-700">
+            ← 중간 집계로 돌아가기
+          </button>
+          <button onclick="resetToSetupDirect()" class="btn-press flex-1 py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 font-extrabold text-base shadow-xl shadow-amber-500/20">
+            새 게임 시작하기 (설정 화면으로)
+          </button>
+        </section>
+      `;
+    }
+
+    // 현재 상태에 따른 전체 화면 갱신
+    function render() {
+      const container = document.getElementById('appContainer');
+      const subtitle = document.getElementById('headerSubtitle');
+      const stepBadge = document.getElementById('stepBadge');
+      const topResetBtn = document.getElementById('topResetBtn');
+
+      updateCountdownBannerVisibility();
+
+      if (gameState.screen === 'setup') {
+        subtitle.textContent = '게임 인원 · 이름 · 진행 챕터 설정';
+        stepBadge.textContent = 'STEP 1 · 게임 설정';
+        topResetBtn.classList.add('hidden');
+        container.innerHTML = renderSetupScreen();
+      } else if (gameState.screen === 'betting') {
+        subtitle.textContent = `${gameState.playerCount}명 참가 · 총 ${gameState.totalChapters}챕터 레이스`;
+        stepBadge.textContent = `챕터 ${gameState.currentChapter} / ${gameState.totalChapters} 베팅`;
+        topResetBtn.classList.remove('hidden');
+        container.innerHTML = renderBettingScreen();
+      } else if (gameState.screen === 'summary') {
+        subtitle.textContent = `챕터 ${gameState.currentChapter} 종료 · 누적 베팅 쏠림 현황`;
+        stepBadge.textContent = `챕터 ${gameState.currentChapter} / ${gameState.totalChapters} 집계`;
+        topResetBtn.classList.remove('hidden');
+        container.innerHTML = renderSummaryScreen();
+      } else if (gameState.screen === 'result') {
+        subtitle.textContent = `총 ${gameState.totalChapters}챕터 완료 · 최종 정산 및 랭킹`;
+        stepBadge.textContent = 'FINAL · 최종 정산';
+        topResetBtn.classList.remove('hidden');
+        container.innerHTML = renderResultScreen();
+      }
+    }
+
+    // 초기 렌더링 실행
+    render();
+  </script>
+</body>
+</html>
