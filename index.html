@@ -129,6 +129,61 @@
     </div>
   </div>
 
+  <!-- 계산방법 안내 모달 -->
+  <div id="calcMethodModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm" onclick="if(event.target === this) closeCalcMethodModal()">
+    <div class="glass-card w-full max-w-lg rounded-2xl p-5 sm:p-6 border border-amber-400/30 space-y-4 max-h-[90vh] overflow-y-auto thin-scroll">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div class="flex items-center gap-2">
+          <span class="w-8 h-8 rounded-xl bg-amber-400/20 border border-amber-400/40 flex items-center justify-center text-base">🧮</span>
+          <h3 class="text-base sm:text-lg font-extrabold text-white">1·2등 배당 정산 계산방법</h3>
+        </div>
+        <button onclick="closeCalcMethodModal()" class="btn-press w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-sm flex items-center justify-center" aria-label="모달 닫기">
+          ✕
+        </button>
+      </div>
+
+      <div class="space-y-3 text-xs sm:text-sm text-slate-300 leading-relaxed">
+        <div class="p-3.5 rounded-xl bg-board-950/80 border border-slate-800 space-y-2">
+          <div class="font-extrabold text-amber-300">① 총 판돈 60 : 40 분할</div>
+          <p>모든 챕터에서 플레이어들이 베팅한 <strong>전체 누적 칩(총 판돈)</strong>을 <strong>1등 풀 60%</strong>, <strong>2등 풀 40%</strong>로 나눕니다.</p>
+          <div class="text-xs bg-board-900 px-3 py-2 rounded-lg border border-slate-800 text-sky-300 font-bold">
+            1등 풀 = 총 판돈 × 0.6 &nbsp;|&nbsp; 2등 풀 = 총 판돈 × 0.4
+          </div>
+        </div>
+
+        <div class="p-3.5 rounded-xl bg-board-950/80 border border-slate-800 space-y-2">
+          <div class="font-extrabold text-emerald-300">② 말별 배당률 및 개인 획득 칩</div>
+          <p>각 순위 말의 <strong>1칩당 배당률</strong>과 플레이어가 가져가는 <strong>획득 칩</strong>은 아래와 같이 계산됩니다.</p>
+          <ul class="space-y-1.5 text-xs bg-board-900 p-3 rounded-lg border border-slate-800 text-slate-200 font-semibold">
+            <li>• <span class="text-amber-300">1칩당 배당률</span> = 해당 순위 풀 ÷ 해당 말에 걸린 누적 칩</li>
+            <li>• <span class="text-emerald-300">개인 획득 칩</span> = (내가 건 칩 ÷ 해당 말 누적 칩) × 해당 순위 풀</li>
+            <li class="text-slate-400 font-normal">→ 1등 말과 2등 말에서 얻은 칩을 합산해 최종 칩이 결정됩니다.</li>
+          </ul>
+        </div>
+
+        <div class="p-3.5 rounded-xl bg-amber-950/20 border border-amber-400/30 space-y-1.5">
+          <div class="font-extrabold text-amber-200">💡 간단한 계산 예시</div>
+          <p class="text-xs text-slate-200">
+            총 판돈이 <strong>100칩</strong>이면 <strong>1등 풀 60칩</strong>, <strong>2등 풀 40칩</strong>으로 나뉩니다.<br/>
+            만약 1등 말에 총 <strong>10칩</strong>이 걸렸다면 배당률은 <strong>60 ÷ 10 = 6.0배</strong>가 되며,
+            이 말에 <strong>2칩</strong>을 건 플레이어는 <strong>(2 ÷ 10) × 60 = 12칩</strong>을 획득합니다.
+          </p>
+        </div>
+
+        <div class="p-3.5 rounded-xl bg-board-950/80 border border-slate-800 space-y-1.5 text-xs text-slate-300">
+          <div class="font-extrabold text-sky-300">③ 정산 시 참고 사항</div>
+          <p>• 원금이 별도로 반환되지 않는 <strong>순위별 풀 분배(Pool Split)</strong> 방식입니다.</p>
+          <p>• 최종 합산된 칩의 소수점은 정산 화면의 <strong>반올림 / 버림 / 올림</strong> 옵션으로 처리됩니다.</p>
+          <p>• 1등 또는 2등 말에 아무도 베팅하지 않았다면(<strong>0칩</strong>), 해당 순위 풀은 분배되지 않고 <strong>소멸</strong>됩니다.</p>
+        </div>
+      </div>
+
+      <button onclick="closeCalcMethodModal()" class="btn-press w-full py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-sm shadow-lg shadow-amber-500/20">
+        확인 · 닫기
+      </button>
+    </div>
+  </div>
+
   <!-- 메인 콘텐츠 컨테이너 -->
   <main id="appContainer" class="max-w-4xl mx-auto px-4 pt-5 space-y-5">
     <!-- 현재 화면 렌더링 영역 -->
@@ -155,7 +210,7 @@
       { id: 7, name: '7번 말', color: 'bg-pink-400', text: 'text-pink-300', border: 'border-pink-400/40', bar: 'from-pink-500 to-pink-300' },
     ];
 
-    // 전역 게임 상태
+    // 전역 게임 상태 (3등 배당 분배 제거 · 1·2등 60:40 단일 방식)
     let gameState = {
       screen: 'setup', // 'setup' | 'betting' | 'summary' | 'result'
       playerCount: 4,
@@ -167,8 +222,6 @@
       chapterBets: [], // [chapterIndex][playerIndex][horseIndex]
       rank1: null,
       rank2: null,
-      rank3: null,
-      payoutMode: 'top2', // 'top2' | 'top3'
       roundingMode: 'round', // 'round' | 'floor' | 'ceil'
       confirmReset: false,
       // 3·6·9 챕터 카운트다운 설정 및 타이머 상태
@@ -184,6 +237,17 @@
     let countdownInterval = null;
     let narrationTimeout = null;
     let audioCtx = null;
+
+    // 계산방법 모달 열기 / 닫기
+    function openCalcMethodModal() {
+      const modal = document.getElementById('calcMethodModal');
+      if (modal) modal.classList.remove('hidden');
+    }
+
+    function closeCalcMethodModal() {
+      const modal = document.getElementById('calcMethodModal');
+      if (modal) modal.classList.add('hidden');
+    }
 
     // 진행 중인 음성 나레이션 취소
     function stopNarration() {
@@ -279,7 +343,7 @@
       }, 420);
     }
 
-    // "다시 듣기" 버튼 핸들러 (사용자가 직접 누를 때는 강제 재생)
+    // "다시 듣기" 버튼 핸들러
     function replayFinishNarration() {
       triggerFinishAudioAndNarration(true);
     }
@@ -467,7 +531,6 @@
 
     // ---------- 설정 화면 핸들러 ----------
 
-    // 플레이어 인원 수 조절 (최소 2명 ~ 최대 18명)
     function changePlayerCount(delta) {
       const next = Math.min(18, Math.max(2, gameState.playerCount + delta));
       gameState.playerCount = next;
@@ -481,7 +544,6 @@
       gameState.playerNames[idx] = value;
     }
 
-    // 진행 챕터 수 조절 (1 ~ 12챕터)
     function changeTotalChapters(delta) {
       gameState.totalChapters = Math.min(12, Math.max(1, gameState.totalChapters + delta));
       render();
@@ -495,19 +557,16 @@
       render();
     }
 
-    // 시작 칩 조절 (5단위, 5 ~ 100칩)
     function changeStartingChips(delta) {
       gameState.startingChips = Math.min(100, Math.max(5, gameState.startingChips + delta));
       render();
     }
 
-    // 챕터당 최대 베팅 칩 조절 (1단위, 1 ~ 10칩)
     function changeMaxBetPerChapter(delta) {
       gameState.maxBetPerChapter = Math.min(10, Math.max(1, gameState.maxBetPerChapter + delta));
       render();
     }
 
-    // 3·6·9 챕터 카운트다운 시간(분) 조절 (1 ~ 30분)
     function changeCountdownMinutes(delta) {
       gameState.countdownMinutes = Math.min(30, Math.max(1, gameState.countdownMinutes + delta));
       render();
@@ -539,7 +598,6 @@
         gameState.currentChapter = 1;
         gameState.rank1 = null;
         gameState.rank2 = null;
-        gameState.rank3 = null;
         gameState.confirmReset = false;
         gameState.countdownRemainingSec = 0;
         gameState.countdownRunning = false;
@@ -651,25 +709,15 @@
       }
     }
 
+    // 1등·2등 말 중복 방지 선택
     function selectFinalRank(rankPos, horseId) {
       if (rankPos === 1) {
         if (gameState.rank2 === horseId) gameState.rank2 = null;
-        if (gameState.rank3 === horseId) gameState.rank3 = null;
         gameState.rank1 = (gameState.rank1 === horseId) ? null : horseId;
       } else if (rankPos === 2) {
         if (gameState.rank1 === horseId) gameState.rank1 = null;
-        if (gameState.rank3 === horseId) gameState.rank3 = null;
         gameState.rank2 = (gameState.rank2 === horseId) ? null : horseId;
-      } else if (rankPos === 3) {
-        if (gameState.rank1 === horseId) gameState.rank1 = null;
-        if (gameState.rank2 === horseId) gameState.rank2 = null;
-        gameState.rank3 = (gameState.rank3 === horseId) ? null : horseId;
       }
-      render();
-    }
-
-    function setPayoutMode(mode) {
-      gameState.payoutMode = mode;
       render();
     }
 
@@ -715,9 +763,16 @@
 
       return `
         <section class="glass-card rounded-2xl p-5 sm:p-6 space-y-6">
-          <div class="border-b border-slate-800/90 pb-4">
-            <h2 class="text-lg sm:text-xl font-extrabold text-white">새 레이스 설정</h2>
-            <p class="text-xs sm:text-sm text-slate-400 mt-1">참가 인원과 이름, 진행할 총 챕터(라운드) 수를 설정한 뒤 게임을 시작하세요.</p>
+          <div class="border-b border-slate-800/90 pb-4 flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 class="text-lg sm:text-xl font-extrabold text-white">새 레이스 설정</h2>
+              <p class="text-xs sm:text-sm text-slate-400 mt-1">참가 인원과 이름, 진행할 총 챕터(라운드) 수를 설정한 뒤 게임을 시작하세요.</p>
+            </div>
+            <!-- 계산방법 안내 옵션 버튼 -->
+            <button onclick="openCalcMethodModal()" class="btn-press px-3.5 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/40 text-sky-300 font-extrabold text-xs flex items-center gap-1.5 shrink-0">
+              <span>🧮</span>
+              <span>계산방법</span>
+            </button>
           </div>
 
           <!-- 인원 수 & 진행 챕터 수 -->
@@ -1111,28 +1166,21 @@
       const stats = getAccumulatedStats(gameState.totalChapters - 1);
       const grandTotal = stats.grandTotal;
 
-      const ratios = gameState.payoutMode === 'top3'
-        ? { r1: 0.5, r2: 0.3, r3: 0.2 }
-        : { r1: 0.5, r2: 0.5, r3: 0.0 };
-
-      const pool1 = grandTotal * ratios.r1;
-      const pool2 = grandTotal * ratios.r2;
-      const pool3 = grandTotal * ratios.r3;
+      // 1·2등 60:40 단일 배당 분배
+      const pool1 = grandTotal * 0.6;
+      const pool2 = grandTotal * 0.4;
 
       const betOn1 = gameState.rank1 ? stats.horseTotals[gameState.rank1 - 1] : 0;
       const betOn2 = gameState.rank2 ? stats.horseTotals[gameState.rank2 - 1] : 0;
-      const betOn3 = gameState.rank3 ? stats.horseTotals[gameState.rank3 - 1] : 0;
 
       const odds1 = (gameState.rank1 && betOn1 > 0) ? (pool1 / betOn1) : 0;
       const odds2 = (gameState.rank2 && betOn2 > 0) ? (pool2 / betOn2) : 0;
-      const odds3 = (gameState.rank3 && betOn3 > 0) ? (pool3 / betOn3) : 0;
 
       const buildRankSelector = (rankPos, title, badgeColor, selectedHorseId, poolAmt, betTotal, oddsVal) => {
         const btns = HORSES.map(h => {
           const isSelected = selectedHorseId === h.id;
           const isUsedElsewhere = (rankPos !== 1 && gameState.rank1 === h.id) ||
-                                  (rankPos !== 2 && gameState.rank2 === h.id) ||
-                                  (rankPos !== 3 && gameState.rank3 === h.id);
+                                  (rankPos !== 2 && gameState.rank2 === h.id);
 
           let cls = 'h-10 rounded-xl font-extrabold text-sm btn-press ';
           if (isSelected) {
@@ -1178,13 +1226,11 @@
 
         const pBet1 = gameState.rank1 ? pBets[gameState.rank1 - 1] : 0;
         const pBet2 = gameState.rank2 ? pBets[gameState.rank2 - 1] : 0;
-        const pBet3 = gameState.rank3 ? pBets[gameState.rank3 - 1] : 0;
 
         const win1 = (gameState.rank1 && betOn1 > 0) ? (pBet1 / betOn1) * pool1 : 0;
         const win2 = (gameState.rank2 && betOn2 > 0) ? (pBet2 / betOn2) * pool2 : 0;
-        const win3 = (gameState.rank3 && betOn3 > 0 && gameState.payoutMode === 'top3') ? (pBet3 / betOn3) * pool3 : 0;
 
-        const rawSum = win1 + win2 + win3;
+        const rawSum = win1 + win2;
         const finalChips = applyRounding(rawSum);
 
         return {
@@ -1193,10 +1239,8 @@
           usedTotal,
           pBet1,
           pBet2,
-          pBet3,
           win1,
           win2,
-          win3,
           rawSum,
           finalChips,
         };
@@ -1208,8 +1252,7 @@
       });
 
       const allFinalScores = rankedPlayers.map(r => r.finalChips);
-      const isReadyToRank = gameState.rank1 !== null && gameState.rank2 !== null &&
-                            (gameState.payoutMode === 'top2' || gameState.rank3 !== null);
+      const isReadyToRank = gameState.rank1 !== null && gameState.rank2 !== null;
 
       const rankingCardsHtml = rankedPlayers.map(r => {
         const rankNum = (isReadyToRank && r.finalChips > 0) ? allFinalScores.indexOf(r.finalChips) + 1 : null;
@@ -1235,9 +1278,6 @@
         if (gameState.rank2) {
           breakdownParts.push(`🥈 ${gameState.rank2}번(${r.pBet2}칩 → ${r.win2.toFixed(1)})`);
         }
-        if (gameState.payoutMode === 'top3' && gameState.rank3) {
-          breakdownParts.push(`🥉 ${gameState.rank3}번(${r.pBet3}칩 → ${r.win3.toFixed(1)})`);
-        }
 
         return `
           <div class="p-4 rounded-2xl border ${cardBorder} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -1248,7 +1288,7 @@
                 <span class="text-xs text-slate-400">(총 ${r.usedTotal}칩 베팅)</span>
               </div>
               <div class="text-xs text-slate-300 flex flex-wrap gap-x-3 gap-y-1">
-                ${breakdownParts.length > 0 ? breakdownParts.join(' · ') : '위에서 1·2·3등 말을 선택해 주세요'}
+                ${breakdownParts.length > 0 ? breakdownParts.join(' · ') : '위에서 1·2등 말을 선택해 주세요'}
               </div>
             </div>
 
@@ -1267,25 +1307,16 @@
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3.5">
             <div>
               <h2 class="text-lg sm:text-xl font-extrabold text-white">🏁 결승 결과 체크 & 최종 정산</h2>
-              <p class="text-xs text-slate-400 mt-0.5">누적 총 판돈 <strong class="text-amber-300">${grandTotal}칩</strong>을 기준으로 자동 정산합니다.</p>
+              <p class="text-xs text-slate-400 mt-0.5">누적 총 판돈 <strong class="text-amber-300">${grandTotal}칩</strong>을 1등·2등 풀에 <strong>60% : 40%</strong>로 자동 정산합니다.</p>
             </div>
-
-            <div class="flex flex-wrap items-center gap-2">
-              <div class="inline-flex rounded-xl bg-board-950 p-1 border border-slate-800 text-xs font-bold">
-                <button onclick="setPayoutMode('top2')" class="px-2.5 py-1 rounded-lg transition ${gameState.payoutMode === 'top2' ? 'bg-amber-400 text-slate-950' : 'text-slate-400 hover:text-white'}">
-                  1·2등 분배 (50:50)
-                </button>
-                <button onclick="setPayoutMode('top3')" class="px-2.5 py-1 rounded-lg transition ${gameState.payoutMode === 'top3' ? 'bg-amber-400 text-slate-950' : 'text-slate-400 hover:text-white'}">
-                  1·2·3등 분배 (50:30:20)
-                </button>
-              </div>
-            </div>
+            <span class="px-3 py-1.5 rounded-xl bg-amber-400/15 border border-amber-400/40 text-amber-300 text-xs font-extrabold">
+              1·2등 분배 (60:40)
+            </span>
           </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-            ${buildRankSelector(1, '🥇 1등 말 선택', 'bg-amber-400', gameState.rank1, pool1, betOn1, odds1)}
-            ${buildRankSelector(2, '🥈 2등 말 선택', 'bg-sky-300', gameState.rank2, pool2, betOn2, odds2)}
-            ${buildRankSelector(3, gameState.payoutMode === 'top3' ? '🥉 3등 말 선택 (20% 배당)' : '🥉 3등 말 체크 (기록용)', 'bg-emerald-400', gameState.rank3, pool3, betOn3, odds3)}
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            ${buildRankSelector(1, '🥇 1등 말 선택 (60% 배당)', 'bg-amber-400', gameState.rank1, pool1, betOn1, odds1)}
+            ${buildRankSelector(2, '🥈 2등 말 선택 (40% 배당)', 'bg-sky-300', gameState.rank2, pool2, betOn2, odds2)}
           </div>
         </section>
 
